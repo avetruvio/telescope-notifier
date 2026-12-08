@@ -34,16 +34,35 @@ def _post_webhook(session: requests.Session, webhook_url: str, payload: dict) ->
     raise RuntimeError("Exceeded Discord webhook retry attempts after rate limiting")
 
 
+def format_category_tag(item: ReleaseItem) -> str:
+    """Return a human-readable category tag for a release item."""
+    if item.kind == "public":
+        return "Public Release"
+
+    calib_level = str(item.metadata.get("calib_level", "")).strip()
+    if calib_level == "1":
+        return "MAST Raw (L1)"
+    if calib_level == "2":
+        return "MAST Calibrated (L2)"
+    if calib_level in {"3", "4"}:
+        return f"MAST Science Product (L{calib_level})"
+    return "MAST Science"
+
+
 def build_item_embed(item: ReleaseItem) -> dict:
     """Build a Discord embed dict for a single ReleaseItem."""
     meta = TELESCOPE_META.get(item.telescope, {"name": item.telescope, "color": 0x64748B})
-    kind_label = "Public Release" if item.kind == "public" else "MAST Science Release"
+    tag = format_category_tag(item)
 
     embed: dict = {
-        "title": item.title[:256],
+        "title": f"[{tag}] {item.title}"[:256],
         "url": item.url,
         "color": meta["color"],
-        "author": {"name": f"{meta['name']} • {kind_label}"},
+        "author": {"name": f"{meta['name']} • {tag}"},
+        "fields": [
+            {"name": "Category", "value": f"`{tag}`", "inline": True},
+            {"name": "Telescope", "value": meta["name"], "inline": True},
+        ],
         "footer": {"text": f"Source: {item.source}"},
     }
     if item.description:
@@ -58,6 +77,7 @@ def build_item_embed(item: ReleaseItem) -> dict:
 def build_mast_summary_embed(telescope: str, items: list[ReleaseItem]) -> dict:
     """Build a summary Discord embed for a large MAST science batch."""
     meta = TELESCOPE_META.get(telescope, {"name": telescope, "color": 0x64748B})
+    tag = "MAST Science Batch"
     targets = sorted({i.metadata.get("target", "Unknown") for i in items})
     instruments = sorted({i.metadata.get("instrument", "Unknown") for i in items})
 
@@ -66,10 +86,14 @@ def build_mast_summary_embed(telescope: str, items: list[ReleaseItem]) -> dict:
         target_preview += f", +{len(targets) - 8} more"
 
     return {
-        "title": f"{len(items)} new {meta['name']} science observations released",
+        "title": f"[{tag}] {len(items)} new {meta['name']} science observations released"[:256],
         "url": "https://mast.stsci.edu/portal/Mashup/Clients/Mast/Portal.html",
         "color": meta["color"],
-        "author": {"name": f"{meta['name']} • MAST Science Release"},
+        "author": {"name": f"{meta['name']} • {tag}"},
+        "fields": [
+            {"name": "Category", "value": f"`{tag}`", "inline": True},
+            {"name": "Telescope", "value": meta["name"], "inline": True},
+        ],
         "description": (
             f"**Targets:** {target_preview}\n"
             f"**Instruments:** {', '.join(instruments[:6])}"

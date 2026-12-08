@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from app.discord import dispatch_notifications
+from app.discord import build_item_embed, dispatch_notifications, format_category_tag
 from app.main import run_once
 from app.models import ReleaseItem
 from app.sources.mast import fetch_mast_releases, unix_to_mjd
@@ -123,6 +123,33 @@ class PublicSourceTests(unittest.TestCase):
 
 
 class DispatchAndMainTests(unittest.TestCase):
+    def test_category_tags_in_embed(self) -> None:
+        pub = ReleaseItem(
+            source="esa_webb",
+            item_id="weic2601a",
+            telescope="JWST",
+            kind="public",
+            title="Deep Field",
+            url="https://esawebb.org/images/weic2601a/",
+        )
+        self.assertEqual(format_category_tag(pub), "Public Release")
+        pub_embed = build_item_embed(pub)
+        self.assertTrue(pub_embed["title"].startswith("[Public Release] "))
+        self.assertEqual(pub_embed["fields"][0]["value"], "`Public Release`")
+
+        mast_l2 = ReleaseItem(
+            source="mast_caom",
+            item_id="999",
+            telescope="HST",
+            kind="mast",
+            title="M31",
+            url="https://mast.stsci.edu/",
+            metadata={"calib_level": "2"},
+        )
+        self.assertEqual(format_category_tag(mast_l2), "MAST Calibrated (L2)")
+        mast_embed = build_item_embed(mast_l2)
+        self.assertTrue(mast_embed["title"].startswith("[MAST Calibrated (L2)] "))
+
     @patch("app.discord.time.sleep", return_value=None)
     def test_mast_batching_and_rate_limit(self, _sleep: MagicMock) -> None:
         items = [
