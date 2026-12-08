@@ -1,0 +1,12 @@
+services:
+  telescope-notifier:
+    build: .
+    container_name: telescope-notifier
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - telescope_notifier_data:/data
+
+volumes:
+  telescope_notifier_data:

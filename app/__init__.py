@@ -1,0 +1,1 @@
+"""Telescope release notifier package."""

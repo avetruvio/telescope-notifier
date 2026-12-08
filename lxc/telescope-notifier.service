@@ -1,0 +1,22 @@
+[Unit]
+Description=Space Telescope Release Notifier (Discord)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=notifier
+Group=notifier
+WorkingDirectory=/opt/telescope-notifier
+EnvironmentFile=/etc/telescope-notifier.env
+ExecStart=/opt/telescope-notifier/.venv/bin/python -m app.main
+Restart=on-failure
+RestartSec=15
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/telescope-notifier
+
+[Install]
+WantedBy=multi-user.target
